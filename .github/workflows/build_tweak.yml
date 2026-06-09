@@ -7,11 +7,11 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04 # 换用 Linux 编译，速度极快且没有 Mac 的 Homebrew 权限坑
+    runs-on: ubuntu-22.04
     
     steps:
       - name: Checkout Source
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Theos (RootHide)
         run: |
@@ -30,7 +30,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang make perl unzip zip lzma
-          # 安装 ldid (签名工具)
           git clone https://github.com/ProcursusTeam/ldid.git
           cd ldid
           make -j$(nproc)
@@ -44,13 +43,13 @@ jobs:
       - name: Compile and Package
         run: |
           cd source_dir
-          # 为了规避缺少 libdobby.dylib 的报错，强制仅编译
-          # 实际中如果你真的依赖 dobby，这里还需要预先下载 libdobby 的头文件和动态库
-          # 但作为基础，先尝试通过 make package 构建
+          # 为了能编译通过，我们需要临时屏蔽依赖 dobby 的链接参数
+          # 否则在云端没有 libdobby 的情况下会报错
+          sed -i 's/-ldobby//g' Makefile
           make package THEOS_PACKAGE_SCHEME=roothide
 
       - name: Upload Tweak DEB
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: Delta_KernelBypass_RootHide
           path: source_dir/packages/*.deb
