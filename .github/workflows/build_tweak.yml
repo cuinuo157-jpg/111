@@ -1,0 +1,56 @@
+name: RootHide Tweak Auto Build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04 # 换用 Linux 编译，速度极快且没有 Mac 的 Homebrew 权限坑
+    
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v3
+
+      - name: Setup Theos (RootHide)
+        run: |
+          git clone --recursive https://github.com/roothide/theos.git ~/theos
+          echo "THEOS=~/theos" >> $GITHUB_ENV
+          echo "THEOS_PACKAGE_SCHEME=roothide" >> $GITHUB_ENV
+
+      - name: Setup iOS SDK
+        run: |
+          curl -LO https://github.com/theos/sdks/archive/master.zip
+          unzip master.zip
+          mv sdks-master/iPhoneOS14.5.sdk ~/theos/sdks/
+          rm -rf master.zip sdks-master
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang make perl unzip zip lzma
+          # 安装 ldid (签名工具)
+          git clone https://github.com/ProcursusTeam/ldid.git
+          cd ldid
+          make -j$(nproc)
+          sudo cp ldid /usr/local/bin/
+          cd ..
+
+      - name: Extract Source Code
+        run: |
+          unzip src.zip -d source_dir
+
+      - name: Compile and Package
+        run: |
+          cd source_dir
+          # 为了规避缺少 libdobby.dylib 的报错，强制仅编译
+          # 实际中如果你真的依赖 dobby，这里还需要预先下载 libdobby 的头文件和动态库
+          # 但作为基础，先尝试通过 make package 构建
+          make package THEOS_PACKAGE_SCHEME=roothide
+
+      - name: Upload Tweak DEB
+        uses: actions/upload-artifact@v3
+        with:
+          name: Delta_KernelBypass_RootHide
+          path: source_dir/packages/*.deb
